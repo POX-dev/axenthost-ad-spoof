@@ -12,8 +12,7 @@
 (() => {
   "use strict";
 
-  // Unknown values: fill these in later if needed.
-  const TARGET_HOST = ""; // Example: "axenthost.com"
+  const TARGET_HOST = "app.axenthost.com";
   const AD_BLOCK_SELECTOR = "";
 
   if (TARGET_HOST) {
