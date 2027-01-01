@@ -28,6 +28,20 @@
     ? `${AD_BLOCK_SELECTOR}, ${fallbackSelector}`
     : fallbackSelector;
 
+  const originalDocumentAddEventListener = Document.prototype.addEventListener;
+  Document.prototype.addEventListener = function (type, listener, options) {
+    const result = originalDocumentAddEventListener.call(
+      this,
+      type,
+      listener,
+      options,
+    );
+    if (this === document && type === "nitroAds.createAd") {
+      setTimeout(() => document.dispatchEvent(new Event(type)), 0);
+    }
+    return result;
+  };
+
   const adProbeClasses = [
     "pub_300x250",
     "pub_300x250m",
@@ -89,13 +103,24 @@
   };
 
   // Remove bait DOM attributes/elements and the warning UI.
+  const ensureAdProbeContainer = () => {
+    if (!document.body || document.getElementById("ad-horizontal-top")) return;
+    const container = document.createElement("div");
+    container.id = "ad-horizontal-top";
+    container.setAttribute("aria-hidden", "true");
+    container.style.cssText =
+      "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none";
+    document.body.appendChild(container);
+  };
+
   const removeDetectionArtifacts = () => {
+    ensureAdProbeContainer();
     document.querySelectorAll("[abp]").forEach((element) => {
       element.removeAttribute("abp");
     });
     document
       .querySelectorAll(
-        ".pub_300x250, .pub_300x250m, .pub_728x90, .text-ad, .textAd, " +
+        ".text-ad, .textAd, " +
           ".text_ad, .text_ads, .text-ads, .text-ad-links, .ad-text, " +
           ".adSense, .adBlock, .adContent, .adBanner",
       )
@@ -154,6 +179,25 @@
     "pagead2.googlesyndication.com",
     "s.nitropay.com",
   ];
+
+  const imageSrcDescriptor = Object.getOwnPropertyDescriptor(
+    HTMLImageElement.prototype,
+    "src",
+  );
+  if (imageSrcDescriptor?.set) {
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      ...imageSrcDescriptor,
+      set(value) {
+        const url = String(value);
+        imageSrcDescriptor.set.call(
+          this,
+          url.includes("https://s.nitropay.com/1.gif")
+            ? "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+            : value,
+        );
+      },
+    });
+  }
 
   if (window.fetch) {
     const originalFetch = window.fetch.bind(window);
